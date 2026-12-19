@@ -1,19 +1,179 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AY 2027-28 – Fee status</title>
-  <style>
-    html, body { margin: 0; height: 100%; background: #f5f7fa; font-family: Arial, Helvetica, sans-serif; }
-    iframe { border: 0; width: 100%; height: 100%; display: block; }
-    .fallback { position: fixed; bottom: 8px; right: 12px; font-size: 12px; color: #6b7785; }
-    .fallback a { color: #1f4e79; }
-  </style>
+<meta charset="utf-8">
+<style>
+  :root { --ink:#1b2a3a; --muted:#6b7785; --line:#e3e8ef; --bg:#f5f7fa; --card:#fff;
+          --ep:#1f4e79; --nep:#2e86c1; --paid:#2e7d32; --pend:#c62828; --rte:#7b5ea7; --wv:#b9770e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;
+           padding:22px 28px 14px; background:#fff; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:22px; }
+  .students { display:inline-block; margin-top:8px; padding:6px 14px; border-radius:999px; background:#e8f0f8;
+           color:var(--ep); font-size:15px; }
+  .students b { font-size:20px; margin-left:6px; }
+  .badges { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .payable { background:#e6f4ea; color:#1e6b34; }
+  .payable small { font-size:12px; color:#4f7a5c; margin-left:8px; }
+  button { font:inherit; font-size:13px; border:1px solid var(--line); background:#fff; border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button:hover { background:#eef3f9; }
+  main { padding:20px 28px 32px; max-width:1440px; margin:0 auto; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .card h2 { margin:0 0 10px; font-size:13px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .big { font-size:30px; font-weight:bold; line-height:1; }
+  .row { display:flex; justify-content:space-between; font-size:14px; margin-top:8px; }
+  .row b { font-variant-numeric:tabular-nums; }
+  .bar { height:8px; background:#edf0f4; border-radius:4px; overflow:hidden; margin-top:12px; display:flex; }
+  .bar span { display:block; height:100%; }
+  .paid { color:var(--paid); } .pend { color:var(--pend); } .wv { color:var(--wv); }
+  .note { font-size:12px; color:var(--muted); margin-top:10px; line-height:1.4; }
+  section { margin-top:22px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; overflow-x:auto; }
+  section h3 { margin:0 0 12px; font-size:16px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; min-width:1080px; }
+  th, td { padding:7px 7px; border-bottom:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; }
+  th { font-size:11px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); background:#fafbfc; }
+  th.grp { text-align:center; border-bottom:2px solid; }
+  td:first-child, th:first-child { text-align:left; }
+  tr.sumrow td { font-weight:bold; background:#eef3f9; border-top:2px solid #c9d4e2; border-bottom:2px solid #c9d4e2; }
+  td.all, th.all { background:#f7f9fc; }
+  tr.sumrow td.all { background:#e3ebf5; }
+  td.mini { width:62px; min-width:62px; }
+  .mbar { width:54px; height:6px; background:#edf0f4; border-radius:3px; overflow:hidden; }
+  .mbar span { display:block; height:100%; }
+  .hi { color:var(--pend); font-weight:bold; }
+  .z { color:#b5bdc7; }
+  .modes { display:flex; gap:24px; flex-wrap:wrap; font-size:14px; }
+  .modes span b { font-size:20px; display:block; }
+  .modes small { display:block; font-size:12px; color:var(--wv); margin-top:3px; }
+  #err { display:none; margin:20px 28px; padding:12px 14px; border:1px solid #f0c2c2; background:#fdf1f1; color:#8a1f1f; border-radius:8px; }
+  #loading { padding:40px 28px; color:var(--muted); }
+</style>
 </head>
 <body>
-  <!-- Paste the Apps Script web app URL (the one ending in /exec) between the quotes, in both places below. -->
-  <iframe src="https://script.google.com/macros/s/AKfycbzN8iOrbLT_uVwzTaYVEc6L8KZHZ6N0CA4PFZHTT_yCdJ8YiDTgHWYrN-mwZfSjSJqS/exec" title="AY 2027-28 – Fee status"></iframe>
-  <div class="fallback">Not loading? <a href="https://script.google.com/macros/s/AKfycbzN8iOrbLT_uVwzTaYVEc6L8KZHZ6N0CA4PFZHTT_yCdJ8YiDTgHWYrN-mwZfSjSJqS/exec" target="_blank" rel="noopener">Open the dashboard directly</a></div>
+<header>
+  <div>
+    <h1>AY 2027-28 – Fee status</h1>
+    <div class="badges" id="asof">Loading…</div>
+  </div>
+  <button onclick="load()">↻ Refresh</button>
+</header>
+<div id="err"></div>
+<div id="loading">Reading the Student Rollover Master…</div>
+<main id="main" style="display:none">
+  <div class="cards">
+    <div class="card" id="cEp"></div>
+    <div class="card" id="cNep"></div>
+    <div class="card" id="cRte"></div>
+    <div class="card" id="cWv"></div>
+  </div>
+  <section>
+    <h3>Completed by mode</h3>
+    <div id="mode"></div>
+  </section>
+  <section>
+    <h3>By grade</h3>
+    <table id="tbl"></table>
+    <div class="note" id="tnote"></div>
+  </section>
+</main>
+<script>
+  const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
+  const pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
+  const el = (id) => document.getElementById(id);
+
+  function groupCard(title, color, x) {
+    const p = pct(x.paid, x.total), w = pct(x.waived, x.total), q = 100 - p - w;
+    return '<h2 style="color:' + color + '">' + title + '</h2>' +
+      '<div class="big">' + fmt(x.total) + '</div>' +
+      '<div class="row"><span>Paid</span><b class="paid">' + fmt(x.paid) + ' (' + p + '%)</b></div>' +
+      '<div class="row"><span>Pending</span><b class="pend">' + fmt(x.pending) + ' (' + pct(x.pending, x.total) + '%)</b></div>' +
+      (x.waived ? '<div class="row"><span>Full waiver</span><b class="wv">' + fmt(x.waived) + '</b></div>' : '') +
+      '<div class="bar"><span style="width:' + p + '%;background:var(--paid)"></span>' +
+      '<span style="width:' + w + '%;background:var(--wv)"></span>' +
+      '<span style="width:' + Math.max(0, q) + '%;background:#f3c6c6"></span></div>';
+  }
+
+  function render(d) {
+    const t = d.totals;
+    el('asof').innerHTML = '<span class="students">Total students<b>' + fmt(t.students) + '</b></span>' +
+      '<span class="students payable">Fee payable<b>' + fmt(t.students - t.rte - t.waivers) + '</b>' +
+      '<small>' + fmt(t.students) + ' − ' + fmt(t.rte) + ' RTE − ' + fmt(t.waivers) + ' full waivers</small></span>';
+    el('cEp').innerHTML = groupCard('EP', 'var(--ep)', t.ep);
+    el('cNep').innerHTML = groupCard('Non-EP', 'var(--nep)', t.nep);
+
+    const rteG = d.grades.filter((g) => g.rte > 0);
+    el('cRte').innerHTML = '<h2 style="color:var(--rte)">RTE</h2><div class="big">' + fmt(t.rte) + '</div>' +
+      rteG.map((g) => '<div class="row"><span>' + g.grade + '</span><b>' + g.rte + '</b></div>').join('') +
+      '<div class="note">No flex / fee setup needed. Not counted in EP or Non-EP.</div>';
+
+    const wG = d.grades.filter((g) => g.waivers > 0);
+    el('cWv').innerHTML = '<h2 style="color:var(--wv)">Full waivers</h2><div class="big">' + fmt(t.waivers) + '</div>' +
+      '<div class="row"><span>EP</span><b>' + fmt(t.ep.waived) + '</b></div>' +
+      '<div class="row"><span>Non-EP</span><b>' + fmt(t.nep.waived) + '</b></div>' +
+      '<div class="note">' + wG.map((g) => g.grade + ': ' + g.waivers).join(' · ') +
+      (t.staffReferral ? '<br>Staff / referral waivers (' + t.staffReferral + ') are counted like other students.' : '') + '</div>';
+
+    const done = t.ep.paid + t.nep.paid, appl = t.ep.total + t.nep.total - t.waivers;
+    el('mode').innerHTML = '<div class="modes">' +
+      '<span><b class="paid">' + fmt(done) + ' (' + pct(done, appl) + '%)</b>completed of ' + fmt(appl) + '</span>' +
+      '<span><b>' + fmt(t.flexDone) + '</b>Flex done</span>' +
+      '<span><b>' + fmt(t.jodo) + '</b>JODO Pay</span>' +
+      '<span><b>' + fmt(t.cheque) + '</b>Cheque / online' + (t.boardFee ? '<small>' + fmt(t.chequeFlex) + ' cheque · ' + fmt(t.boardFee) +
+        ' board confirmation fee (' + Object.keys(t.boardFeeGrades).join(' / ') + ')</small>' : '') + '</span>' +
+      '<span><b class="pend">' + fmt(t.ep.pending + t.nep.pending) + '</b>Pending</span></div>';
+
+    // table
+    const z = (n, cls) => (n ? '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + fmt(n) + '</td>' : '<td class="z">–</td>');
+    const mini = (x, color) => x.total ? '<td class="mini"><div class="mbar"><span style="width:' + pct(x.paid, x.total) +
+      '%;background:' + color + '"></span></div></td>' : '<td class="mini"></td>';
+    let h = '<tr><th rowspan="2">Grade</th><th colspan="5" class="grp" style="border-color:var(--ep)">EP</th>' +
+      '<th colspan="5" class="grp" style="border-color:var(--nep)">Non-EP</th><th rowspan="2">RTE</th><th rowspan="2">Full waivers</th>' +
+      '<th colspan="4" class="grp all" style="border-color:#555">Total to pay (EP + Non-EP, excl. full waivers)</th></tr>' +
+      '<tr><th>Total</th><th>Paid</th><th>Pending</th><th>%</th><th></th><th>Total</th><th>Paid</th><th>Pending</th><th>%</th><th></th>' +
+      '<th class="all">To pay</th><th class="all">Paid</th><th class="all">Pending</th><th class="all">%</th></tr>';
+    const allCols = (g) => {
+      const T = g.ep.total + g.nep.total - (g.waivers || 0), P = g.ep.paid + g.nep.paid, Q = g.ep.pending + g.nep.pending;   // full waivers don't pay
+      return '<td class="all">' + fmt(T) + '</td><td class="all paid">' + fmt(P) + '</td>' +
+        '<td class="all' + (Q >= 40 ? ' hi' : '') + '">' + fmt(Q) + '</td><td class="all">' + (T ? pct(P, T) + '%' : '–') + '</td>';
+    };
+    const line = (name, g, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + name + '</td>' +
+      z(g.ep.total) + z(g.ep.paid, 'paid') + z(g.ep.pending, g.ep.pending >= 40 ? 'hi' : '') +
+      (g.ep.total ? '<td>' + pct(g.ep.paid, g.ep.total) + '%</td>' : '<td class="z">–</td>') + mini(g.ep, 'var(--ep)') +
+      z(g.nep.total) + z(g.nep.paid, 'paid') + z(g.nep.pending, g.nep.pending >= 40 ? 'hi' : '') +
+      (g.nep.total ? '<td>' + pct(g.nep.paid, g.nep.total) + '%</td>' : '<td class="z">–</td>') + mini(g.nep, 'var(--nep)') +
+      z(g.rte) + '<td>' + (g.waivers ? fmt(g.waivers) : '<span class="z">–</span>') + '</td>' + allCols(g) + '</tr>';
+    d.grades.forEach((g) => { h += line(g.grade, g); });
+    h += line('Total', { ep: t.ep, nep: t.nep, rte: t.rte, waivers: t.waivers }, 'sumrow');
+    el('tbl').innerHTML = h;
+    el('tnote').innerHTML = 'From the Student Rollover Master: type from “Final EP/Non-EP”, grade from “Dashboard Grade”. ' +
+      'Completed = flex setup Done, JODO Pay or Cheque, or Fees Paid = Paid (board confirmation fee, no flex setup). Pending = students − completed − full waivers. “To pay” leaves out RTE and full waivers. ' +
+      'Pending of 40 or more in red.';
+    el('loading').style.display = 'none'; el('main').style.display = 'block'; el('err').style.display = 'none';
+  }
+
+  function fail(e) {
+    el('loading').style.display = 'none';
+    el('err').style.display = 'block';
+    el('err').textContent = 'Could not load the figures: ' + (e && e.message ? e.message : e);
+  }
+
+  // ── paste the Apps Script web app URL (ending in /exec) here ──
+  const DATA_URL = 'PASTE_WEB_APP_URL_HERE';
+
+  function load() {
+    el('err').style.display = 'none';
+    fetch(DATA_URL + (DATA_URL.indexOf('?') < 0 ? '?' : '&') + 'format=json&t=' + Date.now())
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { if (d && d.error) throw new Error(d.error); render(d); })
+      .catch(function (e) {
+        fail((e && e.message ? e.message : e) +
+          '. Check that the web app is deployed with access "Anyone" and that DATA_URL is the /exec link.');
+      });
+  }
+  load();
+  setInterval(load, 5 * 60 * 1000);   // refresh every 5 minutes while open
+</script>
 </body>
 </html>
