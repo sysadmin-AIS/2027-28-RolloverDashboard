@@ -47,6 +47,14 @@
   .modes { display:flex; gap:24px; flex-wrap:wrap; font-size:14px; }
   .modes span b { font-size:20px; display:block; }
   .modes small { display:block; font-size:12px; color:var(--wv); margin-top:3px; }
+  .tabs { display:flex; gap:4px; padding:0 28px; background:#fff; border-bottom:1px solid var(--line); }
+  .tabs button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; padding:12px 16px;
+                 font-size:14px; color:var(--muted); cursor:pointer; }
+  .tabs button.on { color:var(--ep); border-bottom-color:var(--ep); font-weight:bold; }
+  .tabs button:hover { background:#f5f7fa; }
+  .kpi .big { font-size:34px; }
+  .kpi .lab { font-size:13px; color:var(--muted); margin-top:6px; }
+  table.final { min-width:720px; }
   #err { display:none; margin:20px 28px; padding:12px 14px; border:1px solid #f0c2c2; background:#fdf1f1; color:#8a1f1f; border-radius:8px; }
   #loading { padding:40px 28px; color:var(--muted); }
 </style>
@@ -54,14 +62,19 @@
 <body>
 <header>
   <div>
-    <h1>AY 2027-28 – Fee status</h1>
+    <h1>AY 2027-28 – Admissions &amp; Fee status</h1>
     <div class="badges" id="asof">Loading…</div>
   </div>
   <button onclick="load()">↻ Refresh</button>
 </header>
+<nav class="tabs">
+  <button id="tabFee" class="on" onclick="showTab('fee')">Fee status</button>
+  <button id="tabFinal" onclick="showTab('final')">Final DB</button>
+</nav>
 <div id="err"></div>
 <div id="loading">Reading the Student Rollover Master…</div>
 <main id="main" style="display:none">
+<div id="paneFee">
   <div class="cards">
     <div class="card" id="cEp"></div>
     <div class="card" id="cNep"></div>
@@ -77,6 +90,15 @@
     <table id="tbl"></table>
     <div class="note" id="tnote"></div>
   </section>
+</div>
+<div id="paneFinal" style="display:none">
+  <div class="cards" id="fCards"></div>
+  <section>
+    <h3>Final DB – by grade</h3>
+    <table id="fTbl"></table>
+    <div class="note" id="fNote"></div>
+  </section>
+</div>
 </main>
 <script>
   const fmt = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -95,7 +117,46 @@
       '<span style="width:' + Math.max(0, q) + '%;background:#f3c6c6"></span></div>';
   }
 
+  function showTab(t) {
+    el('paneFee').style.display = t === 'fee' ? 'block' : 'none';
+    el('paneFinal').style.display = t === 'final' ? 'block' : 'none';
+    el('tabFee').className = t === 'fee' ? 'on' : '';
+    el('tabFinal').className = t === 'final' ? 'on' : '';
+    el('asof').style.display = t === 'fee' ? '' : 'none';      // rollover badges belong to the Fee status tab
+    try { history.replaceState(null, '', '#' + t); } catch (e) {}
+  }
+
+  function renderFinal(f) {
+    if (!f || f.ok === false) {
+      el('fCards').innerHTML = '';
+      el('fTbl').innerHTML = '';
+      el('fNote').innerHTML = '<span class="pend">Final DB not available' + (f && f.error ? ': ' + f.error : '') + '</span>';
+      return;
+    }
+    const t = f.totals;
+    const kpi = (label, n, color, sub) => '<div class="card kpi"><h2 style="color:' + color + '">' + label + '</h2>' +
+      '<div class="big">' + fmt(n) + '</div><div class="lab">' + (sub || '') + '</div></div>';
+    el('fCards').innerHTML =
+      kpi('Total students', t.total, 'var(--ink)', fmt(t.paid) + ' paid · ' + fmt(t.rte) + ' RTE · ' + fmt(t.fullWaiver) + ' full waiver') +
+      kpi('EP', t.ep, 'var(--ep)', pct(t.ep, t.total) + '% of students') +
+      kpi('Non-EP', t.nonEp, 'var(--nep)', pct(t.nonEp, t.total) + '% of students') +
+      kpi('RTE', t.rte, 'var(--rte)', pct(t.rte, t.total) + '% of students');
+    const z = (n, cls) => (n ? '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + fmt(n) + '</td>' : '<td class="z">–</td>');
+    let h = '<tr><th>Grade</th><th>EP</th><th>Non-EP</th><th>RTE</th><th class="all">Total</th><th>Paid</th><th>Full waiver</th><th>EP share</th></tr>';
+    const line = (g, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + g.grade + '</td>' +
+      z(g.ep) + z(g.nonEp) + z(g.rte) + '<td class="all"><b>' + fmt(g.total) + '</b></td>' + z(g.paid, 'paid') + z(g.fullWaiver, 'wv') +
+      '<td class="mini"><div class="mbar"><span style="width:' + pct(g.ep, g.total) + '%;background:var(--ep)"></span></div></td></tr>';
+    f.grades.forEach((g) => { h += line(g); });
+    h += line(Object.assign({ grade: 'Total' }, t), 'sumrow');
+    el('fTbl').className = 'final';
+    el('fTbl').innerHTML = h;
+    el('fNote').innerHTML = 'From the Final DB tab' + (f.builtAt ? ' (built ' + f.builtAt + ')' : '') +
+      ': rollover students who have paid (flex Done / JODO Pay / Cheque / Online, or fees paid), RTE and full waivers, ' +
+      'plus paid new admissions (Todden-EP counted as EP, Todden-Non-EP as Non-EP).';
+  }
+
   function render(d) {
+    renderFinal(d.final);
     const t = d.totals;
     el('asof').innerHTML = '<span class="students">Total students<b>' + fmt(t.students) + '</b></span>' +
       '<span class="students payable">Fee payable<b>' + fmt(t.students - t.rte - t.waivers) + '</b>' +
@@ -151,6 +212,7 @@
       'Completed = flex setup Done, JODO Pay or Cheque, or Fees Paid = Paid (board confirmation fee, no flex setup). Pending = students − completed − full waivers. “To pay” leaves out RTE and full waivers. ' +
       'Pending of 40 or more in red.';
     el('loading').style.display = 'none'; el('main').style.display = 'block'; el('err').style.display = 'none';
+    if (!render.done) { render.done = true; showTab(location.hash === '#final' ? 'final' : 'fee'); }
   }
 
   function fail(e) {
