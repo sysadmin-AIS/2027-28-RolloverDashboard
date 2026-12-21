@@ -54,7 +54,11 @@
   .tabs button:hover { background:#f5f7fa; }
   .kpi .big { font-size:34px; }
   .kpi .lab { font-size:13px; color:var(--muted); margin-top:6px; }
-  table.final { min-width:720px; }
+  table.final { min-width:640px; }
+  table.final td, table.final th { text-align:right; }
+  table.final td:first-child, table.final tr:first-child th:first-child { text-align:left; }
+  table.final tr + tr th:first-child { text-align:right; }
+  table.final th.grp { text-align:center; }
   #err { display:none; margin:20px 28px; padding:12px 14px; border:1px solid #f0c2c2; background:#fdf1f1; color:#8a1f1f; border-radius:8px; }
   #loading { padding:40px 28px; color:var(--muted); }
 </style>
@@ -133,26 +137,38 @@
       el('fNote').innerHTML = '<span class="pend">Final DB not available' + (f && f.error ? ': ' + f.error : '') + '</span>';
       return;
     }
-    const t = f.totals;
+    const t = f.totals, ex = t.existing || { ep: t.ep, nonEp: t.nonEp, rte: t.rte, total: t.total },
+          nw = t.newAdm || { ep: 0, nonEp: 0, rte: 0, total: 0 };
     const kpi = (label, n, color, sub) => '<div class="card kpi"><h2 style="color:' + color + '">' + label + '</h2>' +
       '<div class="big">' + fmt(n) + '</div><div class="lab">' + (sub || '') + '</div></div>';
     el('fCards').innerHTML =
-      kpi('Total students', t.total, 'var(--ink)', fmt(t.paid) + ' paid · ' + fmt(t.rte) + ' RTE · ' + fmt(t.fullWaiver) + ' full waiver') +
-      kpi('EP', t.ep, 'var(--ep)', pct(t.ep, t.total) + '% of students') +
-      kpi('Non-EP', t.nonEp, 'var(--nep)', pct(t.nonEp, t.total) + '% of students') +
-      kpi('RTE', t.rte, 'var(--rte)', pct(t.rte, t.total) + '% of students');
-    const z = (n, cls) => (n ? '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + fmt(n) + '</td>' : '<td class="z">–</td>');
-    let h = '<tr><th>Grade</th><th>EP</th><th>Non-EP</th><th>RTE</th><th class="all">Total</th><th>Paid</th><th>Full waiver</th><th>EP share</th></tr>';
-    const line = (g, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + g.grade + '</td>' +
-      z(g.ep) + z(g.nonEp) + z(g.rte) + '<td class="all"><b>' + fmt(g.total) + '</b></td>' + z(g.paid, 'paid') + z(g.fullWaiver, 'wv') +
-      '<td class="mini"><div class="mbar"><span style="width:' + pct(g.ep, g.total) + '%;background:var(--ep)"></span></div></td></tr>';
+      kpi('Total students', t.total, 'var(--ink)', 'EP ' + fmt(t.ep) + ' · Non-EP ' + fmt(t.nonEp) + ' · RTE ' + fmt(t.rte)) +
+      kpi('Existing', ex.total, 'var(--ep)', 'EP ' + fmt(ex.ep) + ' · Non-EP ' + fmt(ex.nonEp) + ' · RTE ' + fmt(ex.rte)) +
+      kpi('New admission', nw.total, 'var(--paid)', 'EP ' + fmt(nw.ep) + ' · Non-EP ' + fmt(nw.nonEp) + (nw.rte ? ' · RTE ' + fmt(nw.rte) : '')) +
+      kpi('Full waiver', t.fullWaiver, 'var(--wv)', 'included in Existing');
+    const n0 = (n) => (n ? fmt(n) : '<span class="z">0</span>');
+    let h = '<tr><th rowspan="2">Grade</th>' +
+      '<th colspan="2" class="grp" style="border-color:var(--ep)">Existing</th>' +
+      '<th rowspan="2">RTE</th>' +
+      '<th colspan="2" class="grp" style="border-color:var(--paid)">New Admission</th>' +
+      '<th rowspan="2" class="all">Total</th></tr>' +
+      '<tr><th>EP</th><th>NEP</th><th>EP</th><th>NEP</th></tr>';
+    const line = (g, cls) => {
+      const e = g.existing || { ep: g.ep, nonEp: g.nonEp }, a = g.newAdm || { ep: 0, nonEp: 0 };
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + g.grade + '</td>' +
+        '<td>' + n0(e.ep) + '</td><td>' + n0(e.nonEp) + '</td>' +
+        '<td>' + (g.rte ? fmt(g.rte) : '') + '</td>' +
+        '<td>' + n0(a.ep) + '</td><td>' + n0(a.nonEp) + '</td>' +
+        '<td class="all"><b>' + fmt(g.total) + '</b></td></tr>';
+    };
     f.grades.forEach((g) => { h += line(g); });
     h += line(Object.assign({ grade: 'Total' }, t), 'sumrow');
     el('fTbl').className = 'final';
     el('fTbl').innerHTML = h;
     el('fNote').innerHTML = 'From the Final DB tab' + (f.builtAt ? ' (built ' + f.builtAt + ')' : '') +
-      ': rollover students who have paid (flex Done / JODO Pay / Cheque / Online, or fees paid), RTE and full waivers, ' +
-      'plus paid new admissions (Todden-EP counted as EP, Todden-Non-EP as Non-EP).';
+      '. Existing = rollover students who have paid (flex Done / JODO Pay / Cheque / Online, or fees paid), with full waivers' +
+      (t.fullWaiver ? ' (' + t.fullWaiver + ')' : '') + '. RTE = rollover RTE students' + (nw.rte ? ' and new RTE admissions' : '') +
+      '. New Admission = paid new admissions (Todden-EP counted as EP, Todden-Non-EP as NEP).';
   }
 
   function render(d) {
